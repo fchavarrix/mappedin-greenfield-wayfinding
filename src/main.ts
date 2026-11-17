@@ -71,6 +71,8 @@ const routeOptions = () => ({ accessible: stepFree });
 /** Map decoration (category tints, service icons, parking). `?decor=0` turns it off. */
 const DECOR = new URLSearchParams(location.search).get('decor') !== '0';
 let decor: Decor | undefined;
+/** Set once the airship is flying: true right after a tap landed on it. */
+let tappedZeppelin = () => false;
 /** Seasonal mode (operator config in seasons.ts): the season and its event as a destination. */
 let season: Season | undefined;
 let seasonEvent: Store | undefined;
@@ -923,6 +925,8 @@ function bind() {
 
   // Tap a storefront on the map to pick it.
   mapView.on('click', (e) => {
+    // A tap on the airship sets off its fireworks (zeppelin.ts), not the store underneath it.
+    if (tappedZeppelin()) return;
     // A name is anchored to a point, not to the space, so a tap on it is matched back to its store.
     const space = e.spaces?.[0];
     const label = e.labels?.[0];
@@ -984,7 +988,8 @@ async function init() {
   }
   // An airship circling over the mall, towing the season's banner. Off with ?decor=0 or ?zeppelin=0.
   if (DECOR && new URLSearchParams(location.search).get('zeppelin') !== '0') {
-    const { startZeppelin } = await import('./zeppelin');
+    const { startZeppelin, zeppelinTapped } = await import('./zeppelin');
+    tappedZeppelin = zeppelinTapped;
     startZeppelin(mapView, venue, $('map'), season?.name ?? 'Welcome to Greenfield');
   }
   stepFree = recallStepFree();
