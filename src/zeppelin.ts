@@ -9,13 +9,14 @@ import type { Venue } from './venue';
  * The model (public/models/zeppelin.glb) is built by scripts/make-zeppelin.mjs from three.js primitives.
  * It flies an ellipse around the main level at ~45 m, bobbing gently, nose along its path; one lap
  * takes about 90 s. The banner is an HTML layer over the map, projected from the airship's real altitude
- * every frame (map Markers sit on the floor, so one would lag far below the ship). Off with `?decor=0` or `?zeppelin=0`, and when the device asks for reduced motion.
+ * every frame (map Markers sit on the floor, so one would lag far below the ship). It rotates between the
+messages configured in banner.ts, flipping like a cloth turning in the wind at each change. Off with `?decor=0` or `?zeppelin=0`, and when the device asks for reduced motion.
  */
 const LAP_MS = 90_000;
 const ALTITUDE = 45;
 const BOB = 1.6;
 
-export function startZeppelin(mapView: MapView, venue: Venue, host: HTMLElement, banner: string): () => void {
+export function startZeppelin(mapView: MapView, venue: Venue, host: HTMLElement, messages: string[], rotateMs = 9_000): () => void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
 
   // The main level's footprint, from its spaces: the orbit hugs it with a little margin.
@@ -56,11 +57,27 @@ export function startZeppelin(mapView: MapView, venue: Venue, host: HTMLElement,
   // Banner layer: a rope from the tail and the banner it tows, both placed in screen pixels.
   const layer = document.createElement('div');
   layer.className = 'zep-layer';
-  layer.innerHTML = `<svg><line/></svg><div class="zep-banner"></div>`;
-  layer.querySelector('.zep-banner')!.textContent = banner;
+  layer.innerHTML = `<svg><line/></svg><div class="zep-banner"><span></span></div>`;
   host.appendChild(layer);
   const rope = layer.querySelector('line')!;
   const flag = layer.querySelector<HTMLElement>('.zep-banner')!;
+  const text = flag.querySelector('span')!;
+  // Plain text only: messages can come from the URL (?banner=).
+  let shown = 0;
+  text.textContent = messages[0] ?? '';
+
+  // Rotation: the cloth folds shut (CSS), the message changes while it is edge-on, and it opens again.
+  const FLIP_MS = 260;
+  let swapTimer = 0;
+  const rotate = window.setInterval(() => {
+    if (messages.length < 2 || document.hidden) return;
+    flag.classList.add('swap');
+    swapTimer = window.setTimeout(() => {
+      shown = (shown + 1) % messages.length;
+      text.textContent = messages[shown];
+      flag.classList.remove('swap');
+    }, FLIP_MS);
+  }, rotateMs);
 
   if (import.meta.env.DEV) Object.assign(window, { zeppelin: { model, layer } });
 
@@ -100,6 +117,8 @@ export function startZeppelin(mapView: MapView, venue: Venue, host: HTMLElement,
 
   return () => {
     stopped = true;
+    clearInterval(rotate);
+    clearTimeout(swapTimer);
     mapView.Models.remove(model);
     layer.remove();
   };

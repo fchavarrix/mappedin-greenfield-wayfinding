@@ -982,10 +982,10 @@ async function init() {
     const { startCharacters } = await import('./characters');
     startCharacters(season.characters, mapData, mapView, venue, visibleRoute);
   }
-  // An airship circling over the mall, towing the season's banner. Off with ?decor=0 or ?zeppelin=0.
+  // An airship circling over the mall, towing a rotating banner (banner.ts). Off with ?decor=0 or ?zeppelin=0.
   if (DECOR && new URLSearchParams(location.search).get('zeppelin') !== '0') {
-    const { startZeppelin } = await import('./zeppelin');
-    startZeppelin(mapView, venue, $('map'), season?.name ?? 'Welcome to Greenfield');
+    const [{ startZeppelin }, { BANNER, bannerMessages }] = await Promise.all([import('./zeppelin'), import('./banner')]);
+    startZeppelin(mapView, venue, $('map'), bannerMessages(season, venue), BANNER.rotateMs);
   }
   stepFree = recallStepFree();
   $('step-free').hidden = false;
